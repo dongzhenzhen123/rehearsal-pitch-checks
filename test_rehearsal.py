@@ -1,8 +1,19 @@
 import unittest
-from rehearsal import pitch_number, transpose, unison
+from rehearsal import jianpu_pitch, pitch_number, transpose, unison
 
 
 class RehearsalChecks(unittest.TestCase):
+    def test_numbered_notation(self):
+        cases = [("D4", "3", "F#4"), ("F4", "4", "Bb4"), ("Bb3", "6", "G4"),
+                 ("G4", "4", "C5"), ("C4", "1--", "C2"), ("B3", "7+", "A#5"),
+                 ("C#4", "7", "B#4"), ("Gb4", "4", "Cb5"), ("F#-1", "7", "E#0")]
+        for tonic, token, expected in cases:
+            with self.subTest(tonic=tonic, token=token):
+                self.assertEqual(jianpu_pitch(tonic, token), expected)
+        for invalid in ("0", "8", "3+-", "3.5", "#3"):
+            with self.assertRaises(ValueError):
+                jianpu_pitch("C4", invalid)
+
     def test_reversing_readings(self):
         hz, cents = unison(440, 442)
         self.assertEqual(hz, 2)
