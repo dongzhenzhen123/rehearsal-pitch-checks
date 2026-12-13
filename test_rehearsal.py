@@ -1,8 +1,26 @@
 import unittest
-from rehearsal import jianpu_pitch, pitch_number, transpose, unison
+from rehearsal import jianpu_pitch, pitch_number, transpose, tremolo, unison
 
 
 class RehearsalChecks(unittest.TestCase):
+    def test_even_tremolo_matches_worked_rate(self):
+        phrase = tremolo(96, 4, 3)
+        self.assertAlmostEqual(phrase.strikes_per_second, 6.4)
+        self.assertEqual((phrase.right_strikes, phrase.left_strikes, phrase.next_hand), (6, 6, "right"))
+
+    def test_triplet_hands_across_the_phrase_boundary(self):
+        self.assertEqual(tremolo(60, 3, 1, "right"), (3, 2, 1, "left"))
+        self.assertEqual(tremolo(60, 3, 1, "left"), (3, 1, 2, "right"))
+        self.assertEqual(tremolo(60, 3, 2, "left"), (3, 3, 3, "left"))
+        self.assertAlmostEqual(tremolo(72.5, 6, 1).strikes_per_second, 7.25)
+
+    def test_tremolo_inputs(self):
+        for invalid in ((0, 4, 2), (-80, 4, 2), (float("nan"), 3, 1),
+                        (float("inf"), 3, 1), (80, 5, 2), (80, 3.0, 1),
+                        (80, 4, 0), (80, 4, 2.5), (80, 2, 1, "both")):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                tremolo(*invalid)
+
     def test_numbered_notation(self):
         cases = [("D4", "3", "F#4"), ("F4", "4", "Bb4"), ("Bb3", "6", "G4"),
                  ("G4", "4", "C5"), ("C4", "1--", "C2"), ("B3", "7+", "A#5"),
