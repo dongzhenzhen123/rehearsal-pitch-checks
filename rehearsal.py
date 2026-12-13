@@ -1,10 +1,37 @@
-"""Offline unison, transposition and numbered-notation checks for ensemble rehearsal."""
+"""Offline pitch and rhythm checks for ensemble rehearsal."""
 import argparse
 import math
 import re
+from typing import NamedTuple
 
 PITCH_CLASSES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 NATURAL = {k: PITCH_CLASSES.index(k) for k in "CDEFGAB"}
+
+
+class TremoloPhrase(NamedTuple):
+    strikes_per_second: float
+    right_strikes: int
+    left_strikes: int
+    next_hand: str
+
+
+def tremolo(bpm, strikes_per_beat, beats, start="right"):
+    """Count alternating hammer strikes on a steady quarter-note pulse."""
+    if not math.isfinite(bpm) or bpm <= 0:
+        raise ValueError("Tempo must be a positive finite number of quarter notes per minute")
+    if type(strikes_per_beat) is not int or strikes_per_beat not in (2, 3, 4, 6):
+        raise ValueError("Use 2, 3, 4 or 6 equally spaced strikes per quarter note")
+    if type(beats) is not int or beats <= 0:
+        raise ValueError("Phrase length must be a positive whole number of quarter notes")
+    if start not in ("right", "left"):
+        raise ValueError("Start with the right or left hand")
+    total = beats * strikes_per_beat
+    pairs, extra = divmod(total, 2)
+    other = "left" if start == "right" else "right"
+    return TremoloPhrase(bpm * (strikes_per_beat / 60),
+                         pairs + (extra if start == "right" else 0),
+                         pairs + (extra if start == "left" else 0),
+                         other if extra else start)
 
 
 def unison(first, second):
@@ -53,6 +80,11 @@ def main():
     beats = sub.add_parser("unison", help="Compare two isolated string readings in Hz")
     beats.add_argument("first", type=float)
     beats.add_argument("second", type=float)
+    rhythm = sub.add_parser("tremolo", help="Count alternating yangqin strikes over a measured phrase")
+    rhythm.add_argument("bpm", type=float, help="Quarter notes per minute")
+    rhythm.add_argument("strikes_per_beat", type=int, choices=(2, 3, 4, 6))
+    rhythm.add_argument("--beats", type=int, default=2, help="Quarter notes in the phrase (default 2)")
+    rhythm.add_argument("--start", choices=("right", "left"), default="right")
     part = sub.add_parser("transpose", help="Translate one note using the part's written C4")
     part.add_argument("note")
     part.add_argument("--c4-sounds", required=True)
@@ -65,6 +97,10 @@ def main():
         if args.mode == "unison":
             beat, cents = unison(args.first, args.second)
             print(f"{beat:.3f} beats/s, {cents:+.2f} cents")
+        elif args.mode == "tremolo":
+            phrase = tremolo(args.bpm, args.strikes_per_beat, args.beats, args.start)
+            print(f"{phrase.strikes_per_second:g} strikes/s, {phrase.strikes_per_second / 2:g} per hand/s over continued alternation")
+            print(f"{args.beats} beats: right {phrase.right_strikes}, left {phrase.left_strikes}; next beat starts {phrase.next_hand}")
         elif args.mode == "transpose":
             print(transpose(args.note, args.c4_sounds, args.reverse))
         else:
