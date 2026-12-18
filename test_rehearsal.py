@@ -1,8 +1,18 @@
 import unittest
-from rehearsal import jianpu_pitch, pitch_number, transpose, tremolo, unison
+from fractions import Fraction
+from rehearsal import jianpu_pitch, pitch_number, rest_timing, transpose, tremolo, unison
 
 
 class RehearsalChecks(unittest.TestCase):
+    def test_printed_rests_keep_their_onsets(self):
+        self.assertEqual(rest_timing(["eighth"] * 3, 90),
+                         ([0, Fraction(1, 2), 1], Fraction(3, 2), 1))
+        self.assertEqual(rest_timing(["dotted-quarter"], 90), ([0], Fraction(3, 2), 1))
+        self.assertEqual(rest_timing(["quarter", "sixteenth"], "72.5")[-1], Fraction(30, 29))
+        for values, tempo in [([], 90), (["eighth"], 0), (["quarter"], "nan"), (["triplet"], 72)]:
+            with self.assertRaises(ValueError):
+                rest_timing(values, tempo)
+
     def test_even_tremolo_matches_worked_rate(self):
         phrase = tremolo(96, 4, 3)
         self.assertAlmostEqual(phrase.strikes_per_second, 6.4)

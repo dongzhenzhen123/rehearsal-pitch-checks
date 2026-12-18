@@ -1,11 +1,29 @@
 """Offline pitch and rhythm checks for ensemble rehearsal."""
 import argparse
+from fractions import Fraction
 import math
 import re
 from typing import NamedTuple
 
 PITCH_CLASSES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 NATURAL = {k: PITCH_CLASSES.index(k) for k in "CDEFGAB"}
+REST_BEATS = {"quarter": Fraction(1), "eighth": Fraction(1, 2),
+              "sixteenth": Fraction(1, 4), "dotted-quarter": Fraction(3, 2)}
+
+
+def rest_timing(values, bpm):
+    """Return exact onset beats, total quarter beats and elapsed seconds for printed rests."""
+    tempo = Fraction(str(bpm))
+    if tempo <= 0 or not values:
+        raise ValueError("Supply a positive quarter-note tempo and at least one rest")
+    onsets = []
+    total = Fraction(0)
+    for value in values:
+        if value not in REST_BEATS:
+            raise ValueError(f"Unknown rest duration: {value}")
+        onsets.append(total)
+        total += REST_BEATS[value]
+    return onsets, total, total * 60 / tempo
 
 
 class TremoloPhrase(NamedTuple):
@@ -92,6 +110,9 @@ def main():
     numbered = sub.add_parser("jianpu", help="Spell a series of major-key scale degrees")
     numbered.add_argument("--tonic", required=True, help="Scientific pitch of unmarked 1, e.g. F4")
     numbered.add_argument("degrees", nargs="+", help="1–7, optionally followed by + or - octave marks")
+    rests = sub.add_parser("rests", help="Count an ordered group of printed jianpu rests")
+    rests.add_argument("--bpm", required=True, help="Quarter notes per minute, e.g. 90 or 72.5")
+    rests.add_argument("values", choices=REST_BEATS, nargs="+")
     args = parser.parse_args()
     try:
         if args.mode == "unison":
@@ -103,9 +124,13 @@ def main():
             print(f"{args.beats} beats: right {phrase.right_strikes}, left {phrase.left_strikes}; next beat starts {phrase.next_hand}")
         elif args.mode == "transpose":
             print(transpose(args.note, args.c4_sounds, args.reverse))
+        elif args.mode == "rests":
+            onsets, total, elapsed = rest_timing(args.values, args.bpm)
+            print("Rest onsets in quarter beats:", " ".join(map(str, onsets)))
+            print(f"Quarter beats: {total}\nDuration (s): {elapsed}")
         else:
             print(" ".join(jianpu_pitch(args.tonic, token) for token in args.degrees))
-    except ValueError as exc:
+    except (ValueError, ZeroDivisionError) as exc:
         parser.error(str(exc))
 
 
